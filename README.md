@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Hệ thống xử lý video bất đồng bộ (C# / .NET 8)
 
 Bài tập môn Phát triển ứng dụng phân tán – kiến trúc: Client → Media API → RabbitMQ → Media Worker → File Storage; API và Worker cùng đọc/ghi trạng thái vào SQLite.
@@ -92,3 +93,6 @@ Phần tuần 1–4 có tài liệu yêu cầu, sơ đồ kiến trúc, mô hìn
 | GET | `/videos` | Liệt kê video |
 | GET | `/videos/{id}` | Chi tiết video và các job |
 | GET | `/jobs/{id}` | Trạng thái/kết quả job |
+=======
+# He-Thong-Xu-Ly-Video-Bat-Dong-Bo
+>>>>>>> origin/main
