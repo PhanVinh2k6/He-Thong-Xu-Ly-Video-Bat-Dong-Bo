@@ -11,6 +11,13 @@ Bài tập môn Phát triển ứng dụng phân tán – kiến trúc: Client �
 
 **Giới hạn hiện tại:** ba loại tác vụ `metadata`, `thumbnail`, `transcode-simulation` đang trả metadata/mô phỏng. Chưa tích hợp FFmpeg để tạo thumbnail/chuyển mã video thật. Đây là hạng mục mở rộng tuần 7.
 
+## Tài liệu hoàn thành tuần 1–4
+
+- [Tuần 1: yêu cầu, use case và phạm vi](docs/01-requirements.md)
+- [Tuần 2: kiến trúc và phân rã dịch vụ](docs/02-architecture.md)
+- [Tuần 3: mô hình dữ liệu và trạng thái](docs/03-data-model.md)
+- [Tuần 4: API và kiểm thử smoke](docs/04-api-and-smoke-test.md)
+
 ## Chạy bằng Docker
 
 Cần Docker Engine và Docker Compose v2:
@@ -60,7 +67,7 @@ Khi chạy local, bảo đảm Worker có quyền truy cập file tại đườn
 
 ## Kế hoạch 9 tuần và commit đề xuất
 
-Do hiện đang ở tuần 4 nhưng chưa có phần nào hoàn tất, không nên tạo commit giả với ngày trong quá khứ để thể hiện tiến độ không có thật. Hãy commit từng mốc khi phần tương ứng thực sự được hoàn thành; từ tuần 4 có thể bắt đầu bằng các commit dưới đây và ghi chú trung thực rằng các mốc trước được hoàn thiện bù.
+Các mốc này được hoàn thiện bù khi dự án đang ở tuần 4. Commit được tạo ở thời điểm thực hiện, không lùi ngày để giả lập tiến độ trong quá khứ. Các commit message gợi ý cho các tuần tiếp theo:
 
 | Tuần | Mục tiêu / kết quả | Commit message đề xuất |
 |---|---|---|
@@ -74,7 +81,7 @@ Do hiện đang ở tuần 4 nhưng chưa có phần nào hoàn tất, không n�
 | 8 | Kiểm thử unit/integration, retry/idempotency, sửa lỗi | `test: cover API worker and queue processing` |
 | 9 | Docker hoá, tài liệu, demo và hoàn thiện báo cáo | `docs: finalize deployment guide and project report` |
 
-Mốc hiện tại đã có nhiều phần từ tuần 2–6 ở dạng baseline; các commit đề xuất là cấu trúc lịch sử lý tưởng, không phải lịch sử đã xảy ra. Khi nộp, nên trình bày rõ phần nào đã làm bù và bổ sung các kiểm thử/thực nghiệm thật.
+Phần tuần 1–4 có tài liệu yêu cầu, sơ đồ kiến trúc, mô hình dữ liệu, API baseline và smoke-test plan. Tuần 5–6 đã có implementation RabbitMQ/Worker và truy vấn trạng thái trong source; cần hoàn thiện các bước kiểm thử thực nghiệm, retry/DLQ và xử lý video thực ở các tuần tiếp theo.
 
 ## API tối thiểu
 
