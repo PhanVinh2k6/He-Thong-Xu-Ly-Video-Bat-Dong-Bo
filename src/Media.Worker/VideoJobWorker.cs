@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using Media.Contracts;
 using Microsoft.EntityFrameworkCore;

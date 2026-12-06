@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Media.Api.Data;
 using Media.Api.Models;
 using Media.Api.Services;
@@ -82,7 +81,7 @@ public sealed class VideosController(MediaDbContext db, IJobPublisher publisher,
     public async Task<IActionResult> GetJob(Guid id, CancellationToken ct)
     {
         var job = await db.Jobs.AsNoTracking().Where(j => j.Id == id)
-            .Select(j => new { j.Id, j.VideoId, j.TaskType, j.Status, Result = j.ResultJson == null ? null : JsonSerializer.Deserialize<JsonElement>(j.ResultJson), j.Error, j.CreatedAtUtc, j.StartedAtUtc, j.CompletedAtUtc })
+            .Select(j => new { j.Id, j.VideoId, j.TaskType, j.Status, j.ResultJson, j.Error, j.CreatedAtUtc, j.StartedAtUtc, j.CompletedAtUtc })
             .FirstOrDefaultAsync(ct);
         return job is null ? NotFound() : Ok(job);
     }

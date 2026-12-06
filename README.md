@@ -32,8 +32,8 @@ curl -F 'file=@sample.mp4' http://localhost:8080/videos
 Tạo job (thay `<video-id>`):
 
 ```bash
-curl -X POST http://localhost:8080/videos/<video-id>/jobs \\
-  -H 'Content-Type: application/json' \\
+curl -X POST http://localhost:8080/videos/<video-id>/jobs \
+  -H 'Content-Type: application/json' \
   -d '{"taskType":"metadata"}'
 ```
 
