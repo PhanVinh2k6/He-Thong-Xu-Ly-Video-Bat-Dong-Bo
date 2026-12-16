@@ -2,6 +2,8 @@
 
 Base URL khi chạy Compose: `http://localhost:8080`. OpenAPI UI: `/swagger`.
 
+`taskType` hỗ trợ `metadata`, `thumbnail`, `transcode`; Worker dùng ffprobe/FFmpeg thực tế. Cài FFmpeg/ffprobe nếu chạy test suite trên host, hoặc chạy `docker compose up --build` để dùng FFmpeg trong worker container.
+
 ## Endpoint contract
 
 | Method | Path | Input | Kết quả thành công |
@@ -11,6 +13,7 @@ Base URL khi chạy Compose: `http://localhost:8080`. OpenAPI UI: `/swagger`.
 | `GET` | `/videos` | — | `200 OK`, danh sách video và số job |
 | `GET` | `/videos/{id}` | — | `200 OK`, chi tiết video và lịch sử job |
 | `GET` | `/jobs/{id}` | — | `200 OK`, trạng thái/kết quả/lỗi job |
+| `GET` | `/jobs/{id}/output` | — | `200 OK`, tải file sau khi job tạo file đã `Completed` |
 | `GET` | `/health` | — | `200 OK` khi API sống |
 
 ## Smoke test thủ công
@@ -61,7 +64,8 @@ curl -sS 'http://localhost:8080/videos/VIDEO_ID'
 
 ```bash
 dotnet restore VideoProcessing.sln
-dotnet build VideoProcessing.sln --no-restore
+dotnet build VideoProcessing.sln --configuration Release --no-restore
+dotnet test VideoProcessing.sln --configuration Release --no-build
 ```
 
-Kết quả build đã kiểm chứng cho baseline .NET 8: thành công, 0 warning, 0 error. Cần chạy smoke test trên máy có Docker/RabbitMQ để xác nhận các dịch vụ phối hợp thật; chưa ghi nhận end-to-end Docker run trong môi trường hiện tại.
+Đã xác minh bằng SDK 10.0.403: Release build thành công, 0 warning/0 error; 9 tests pass, trong đó 1 test chạy FFmpeg/ffprobe thật. Ngoài ra đã chạy API, RabbitMQ, Worker trên cùng host với SQLite thật: upload một MP4 mẫu, tạo ba loại job; metadata hoàn tất, thumbnail tạo JPG, transcode tạo MP4 và cả ba file kết quả đều tồn tại. Docker image/Compose chưa được build/chạy trong sandbox do không có Docker daemon; hãy chạy `docker compose up --build` trên máy có Docker để xác nhận đúng môi trường container.

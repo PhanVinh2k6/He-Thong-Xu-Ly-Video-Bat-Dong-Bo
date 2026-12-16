@@ -28,7 +28,7 @@
 - **FR-01:** nhận file video qua `POST /videos` và trả mã video.
 - **FR-02:** chỉ chấp nhận tệp không rỗng có đuôi `.mp4`, `.mov`, `.mkv`, `.webm` hoặc `.avi`; dung lượng tối đa cấu hình là 500 MB.
 - **FR-03:** tạo job cho video tồn tại qua `POST /videos/{id}/jobs`.
-- **FR-04:** loại tác vụ trong bản demo gồm `metadata`, `thumbnail`, `transcode-simulation`.
+- **FR-04:** loại tác vụ gồm `metadata`, `thumbnail`, `transcode`; Worker dùng ffprobe/FFmpeg thực tế.
 - **FR-05:** API publish thông điệp job lên queue `video-jobs`.
 - **FR-06:** Worker cập nhật vòng đời `Queued → Processing → Completed|Failed` và ghi kết quả.
 - **FR-07:** hỗ trợ truy vấn danh sách/chi tiết video và trạng thái job.
@@ -39,12 +39,12 @@
 - **Tách dịch vụ:** API và Worker là hai tiến trình/container riêng.
 - **Bền vững ở mức demo:** queue durable, message persistent; DB SQLite và file storage dùng volume Docker.
 - **Khả năng mở rộng:** có thể chạy nhiều Worker cạnh tranh cùng queue; phiên bản hiện tại giới hạn prefetch = 1.
-- **Tính nhất quán:** job được ghi vào DB trước khi publish; lỗi publish được phản ánh bằng `Failed`/HTTP 503. Đây chưa phải Transactional Outbox; outbox/retry/DLQ là phần cải tiến sau.
-- **Giới hạn xử lý:** thumbnail và transcode mới là mô phỏng; chưa có FFmpeg và chưa đảm bảo bảo vệ nội dung file bằng kiểm tra codec/thời lượng.
+- **Tính nhất quán:** job được ghi vào DB trước khi publish; lỗi publish được phản ánh bằng `Failed`/HTTP 503. Publisher chờ RabbitMQ confirm. Đây chưa phải Transactional Outbox nên còn khoảng hở giữa ghi DB và publish.
+- **Xử lý media:** Worker chạy ffprobe/FFmpeg qua process arguments an toàn, có timeout; lỗi media được ghi thành `Failed`. Message poison được dead-letter; retry tự động có giới hạn chưa được cài đặt.
 
 ## 6. Ngoài phạm vi giai đoạn đầu
 
-Đăng nhập/phân quyền, lưu object storage đám mây, CDN, virus scanning, phân tích codec đầy đủ, FFmpeg thực, retry policy/DLQ, transactional outbox và giám sát metrics chưa nằm trong baseline. Các mục này không được trình bày như tính năng đã hoàn tất.
+Đăng nhập/phân quyền, lưu object storage đám mây, CDN, virus scanning, transactional outbox, retry policy có giới hạn và giám sát metrics chưa nằm trong baseline. Các mục này không được trình bày như tính năng đã hoàn tất.
 
 ## 7. Tiêu chí nghiệm thu baseline
 

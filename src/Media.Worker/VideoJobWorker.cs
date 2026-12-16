@@ -6,7 +6,11 @@ using RabbitMQ.Client.Events;
 
 namespace Media.Worker;
 
-public sealed class VideoJobWorker(IConfiguration configuration, IDbContextFactory<WorkerDbContext> dbFactory, ILogger<VideoJobWorker> logger) : BackgroundService
+public sealed class VideoJobWorker(
+    IConfiguration configuration,
+    IDbContextFactory<WorkerDbContext> dbFactory,
+    VideoProcessor processor,
+    ILogger<VideoJobWorker> logger) : BackgroundService
 {
     private IConnection? _connection;
     private IModel? _channel;
@@ -28,21 +32,25 @@ public sealed class VideoJobWorker(IConfiguration configuration, IDbContextFacto
                         await ProcessAsync(message, stoppingToken);
                         _channel!.BasicAck(ea.DeliveryTag, multiple: false);
                     }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        _channel?.BasicNack(ea.DeliveryTag, multiple: false, requeue: true);
+                    }
                     catch (Exception ex)
                     {
-                        logger.LogError(ex, "Lỗi xử lý message {Tag}", ea.DeliveryTag);
-                        _channel!.BasicNack(ea.DeliveryTag, multiple: false, requeue: false);
+                        logger.LogError(ex, "Lỗi xử lý message {Tag}; message được chuyển vào dead-letter queue", ea.DeliveryTag);
+                        _channel?.BasicNack(ea.DeliveryTag, multiple: false, requeue: false);
                     }
                 };
                 _channel!.BasicQos(0, prefetchCount: 1, global: false);
                 _channel.BasicConsume("video-jobs", autoAck: false, consumer);
-                logger.LogInformation("Worker đang chờ video-jobs");
+                logger.LogInformation("Worker đang chờ queue video-jobs");
                 await Task.Delay(Timeout.Infinite, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception ex)
             {
-                logger.LogError(ex, "RabbitMQ unavailable; retry in 5 seconds");
+                logger.LogError(ex, "RabbitMQ không sẵn sàng; thử kết nối lại sau 5 giây");
                 await Task.Delay(TimeSpan.FromSeconds(5), stoppingToken);
             }
         }
@@ -51,53 +59,60 @@ public sealed class VideoJobWorker(IConfiguration configuration, IDbContextFacto
     private void Connect()
     {
         if (_connection?.IsOpen == true && _channel?.IsOpen == true) return;
-        _channel?.Dispose(); _connection?.Dispose();
+        _channel?.Dispose();
+        _connection?.Dispose();
         var factory = new ConnectionFactory
         {
-            HostName = configuration["RabbitMq:Host"] ?? "rabbitmq",
+            HostName = configuration["RabbitMq:Host"] ?? "localhost",
             UserName = configuration["RabbitMq:User"] ?? "guest",
             Password = configuration["RabbitMq:Password"] ?? "guest",
-            DispatchConsumersAsync = true
+            DispatchConsumersAsync = true,
+            AutomaticRecoveryEnabled = true,
+            NetworkRecoveryInterval = TimeSpan.FromSeconds(5)
         };
         _connection = factory.CreateConnection();
         _channel = _connection.CreateModel();
-        _channel.QueueDeclare("video-jobs", durable: true, exclusive: false, autoDelete: false);
+        var deadLetter = new Dictionary<string, object> { ["x-dead-letter-exchange"] = "", ["x-dead-letter-routing-key"] = "video-jobs-dead" };
+        _channel.QueueDeclare("video-jobs-dead", durable: true, exclusive: false, autoDelete: false);
+        _channel.QueueDeclare("video-jobs", durable: true, exclusive: false, autoDelete: false, arguments: deadLetter);
     }
 
     private async Task ProcessAsync(VideoJobMessage message, CancellationToken ct)
     {
         await using var db = await dbFactory.CreateDbContextAsync(ct);
         var job = await db.Jobs.FirstOrDefaultAsync(x => x.Id == message.JobId, ct);
-        if (job is null) { logger.LogWarning("Job {JobId} not found", message.JobId); return; }
+        if (job is null)
+        {
+            logger.LogWarning("Job {JobId} không tồn tại trong database; bỏ message", message.JobId);
+            return;
+        }
         if (job.Status == "Completed") return;
-        job.Status = "Processing"; job.StartedAtUtc = DateTime.UtcNow; job.Error = null;
+
+        job.Status = "Processing";
+        job.StartedAtUtc ??= DateTime.UtcNow;
+        job.Error = null;
         await db.SaveChangesAsync(ct);
         try
         {
-            if (!File.Exists(message.SourcePath)) throw new FileNotFoundException("Không tìm thấy file video", message.SourcePath);
-            var info = new FileInfo(message.SourcePath);
-            object result = new
-            {
-                taskType = message.TaskType,
-                fileName = info.Name,
-                sizeBytes = info.Length,
-                extension = info.Extension,
-                processedAtUtc = DateTime.UtcNow,
-                note = message.TaskType == "transcode-simulation" ? "Mô phỏng chuyển đổi; cần FFmpeg để transcode thật." : "Đã xử lý metadata."
-            };
-            if (message.TaskType == "thumbnail")
-                result = new { taskType = message.TaskType, fileName = info.Name, sizeBytes = info.Length, extension = info.Extension, processedAtUtc = DateTime.UtcNow, note = "Tạo thumbnail thật cần FFmpeg; đây là kết quả mô phỏng." };
-            job.ResultJson = JsonSerializer.Serialize(result);
+            var result = await processor.ProcessAsync(message.TaskType, message.SourcePath, message.JobId, ct);
+            job.ResultJson = JsonSerializer.Serialize(new { taskType = message.TaskType, processedAtUtc = DateTime.UtcNow, result });
             job.Status = "Completed";
-            job.CompletedAtUtc = DateTime.UtcNow;
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
-            job.Status = "Failed"; job.Error = ex.Message; job.CompletedAtUtc = DateTime.UtcNow;
-            logger.LogError(ex, "Job {JobId} failed", message.JobId);
+            job.Status = "Failed";
+            job.Error = ex.Message;
+            logger.LogError(ex, "Job {JobId} thất bại", message.JobId);
         }
+        job.CompletedAtUtc = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
     }
 
-    public override void Dispose() { _channel?.Dispose(); _connection?.Dispose(); base.Dispose(); }
+    public override void Dispose()
+    {
+        _channel?.Dispose();
+        _connection?.Dispose();
+        base.Dispose();
+    }
 }

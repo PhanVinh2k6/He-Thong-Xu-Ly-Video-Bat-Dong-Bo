@@ -1,24 +1,36 @@
-Microsoft Visual Studio Solution File, Format Version 12.00
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Media.Contracts", "src/Media.Contracts/Media.Contracts.csproj", "{01251038-21D6-49E7-A1E9-E9D424B2A0A1}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Media.Contracts", "src\Media.Contracts\Media.Contracts.csproj", "{01251038-21D6-49E7-A1E9-E9D424B2A0A1}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Media.Api", "src/Media.Api/Media.Api.csproj", "{01251038-21D6-49E7-A1E9-E9D424B2A0A2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Media.Api", "src\Media.Api\Media.Api.csproj", "{01251038-21D6-49E7-A1E9-E9D424B2A0A2}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Media.Worker", "src/Media.Worker/Media.Worker.csproj", "{01251038-21D6-49E7-A1E9-E9D424B2A0A3}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Media.Worker", "src\Media.Worker\Media.Worker.csproj", "{01251038-21D6-49E7-A1E9-E9D424B2A0A3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Media.Tests", "tests\Media.Tests\Media.Tests.csproj", "{FDA28328-1538-493A-9007-91433CA26FC2}"
 EndProject
 Global
- GlobalSection(SolutionConfigurationPlatforms) = preSolution
-  Debug|Any CPU = Debug|Any CPU
-  Release|Any CPU = Release|Any CPU
- EndGlobalSection
- GlobalSection(ProjectConfigurationPlatforms) = postSolution
-  {01251038-21D6-49E7-A1E9-E9D424B2A0A1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-  {01251038-21D6-49E7-A1E9-E9D424B2A0A1}.Debug|Any CPU.Build.0 = Debug|Any CPU
-  {01251038-21D6-49E7-A1E9-E9D424B2A0A2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-  {01251038-21D6-49E7-A1E9-E9D424B2A0A2}.Debug|Any CPU.Build.0 = Debug|Any CPU
-  {01251038-21D6-49E7-A1E9-E9D424B2A0A3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-  {01251038-21D6-49E7-A1E9-E9D424B2A0A3}.Debug|Any CPU.Build.0 = Debug|Any CPU
- EndGlobalSection
+  GlobalSection(SolutionConfigurationPlatforms) = preSolution
+    Debug|Any CPU = Debug|Any CPU
+    Release|Any CPU = Release|Any CPU
+  EndGlobalSection
+  GlobalSection(ProjectConfigurationPlatforms) = postSolution
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A1}.Release|Any CPU.Build.0 = Release|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A2}.Release|Any CPU.Build.0 = Release|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {01251038-21D6-49E7-A1E9-E9D424B2A0A3}.Release|Any CPU.Build.0 = Release|Any CPU
+    {FDA28328-1538-493A-9007-91433CA26FC2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+    {FDA28328-1538-493A-9007-91433CA26FC2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+    {FDA28328-1538-493A-9007-91433CA26FC2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+    {FDA28328-1538-493A-9007-91433CA26FC2}.Release|Any CPU.Build.0 = Release|Any CPU
+  EndGlobalSection
 EndGlobal

@@ -22,8 +22,8 @@ flowchart LR
 2. API kiểm tra file, tạo ID, ghi file vào storage và lưu metadata video.
 3. Client gửi `POST /videos/{videoId}/jobs` với `taskType`.
 4. API xác nhận video tồn tại, ghi job trạng thái `Queued`, rồi publish message JSON vào queue durable `video-jobs`.
-5. Worker nhận message với manual acknowledgement, cập nhật job `Processing`, thực hiện tác vụ và lưu kết quả/trạng thái cuối.
-6. Worker ACK message sau khi lưu xong; client poll `GET /jobs/{jobId}` để xem kết quả.
+5. Worker nhận message với manual acknowledgement, cập nhật job `Processing`, gọi ffprobe/FFmpeg và lưu kết quả/trạng thái cuối.
+6. Worker ACK sau khi lưu xong; message lỗi ngoài luồng xử lý được NACK và chuyển vào queue `video-jobs-dead`. Client poll `GET /jobs/{jobId}` để xem kết quả.
 
 ## Thành phần và trách nhiệm
 
@@ -54,4 +54,4 @@ VideoProcessing.sln
 - RabbitMQ tách vòng đời tiếp nhận request khỏi thời gian xử lý dài.
 - Message chứa ID job/video, path file, loại tác vụ và thời điểm tạo; không đưa binary video vào queue.
 - SQLite thích hợp cho demo một host; khi chạy nhiều host/production nên cân nhắc PostgreSQL và object storage.
-- Worker dùng manual ACK và prefetch 1 để không xác nhận message trước khi hoàn thành. Cơ chế retry/DLQ và Transactional Outbox chưa có trong baseline.
+- Worker dùng manual ACK và prefetch 1; API publisher bật confirms. Poison messages có durable dead-letter queue; retry tự động có giới hạn và Transactional Outbox chưa được triển khai.

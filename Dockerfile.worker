@@ -1,9 +1,18 @@
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+COPY global.json ./
 COPY . .
 RUN dotnet restore VideoProcessing.sln
 RUN dotnet publish src/Media.Worker/Media.Worker.csproj -c Release -o /app/publish --no-restore
-FROM mcr.microsoft.com/dotnet/runtime:8.0 AS runtime
+
+FROM mcr.microsoft.com/dotnet/runtime:10.0 AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg passwd \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 media \
+    && useradd --system --uid 10001 --gid 10001 --create-home --home-dir /home/media media \
+    && mkdir -p /app/storage /data \
+    && chown -R 10001:10001 /app/storage /data /home/media
 WORKDIR /app
 COPY --from=build /app/publish .
+USER 10001:10001
 ENTRYPOINT ["dotnet", "Media.Worker.dll"]

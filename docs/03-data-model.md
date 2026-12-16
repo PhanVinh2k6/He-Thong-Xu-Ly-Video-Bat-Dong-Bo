@@ -36,7 +36,7 @@ erDiagram
 | `Videos` | `UploadedAtUtc` | Thời điểm upload theo UTC |
 | `Jobs` | `Id` | UUID định danh job |
 | `Jobs` | `VideoId` | Khóa ngoại tới video nguồn |
-| `Jobs` | `TaskType` | `metadata`, `thumbnail`, `transcode-simulation` |
+| `Jobs` | `TaskType` | `metadata`, `thumbnail`, `transcode` |
 | `Jobs` | `Status` | `Queued`, `Processing`, `Completed`, `Failed` |
 | `Jobs` | `ResultJson` | Kết quả serialize JSON nếu thành công |
 | `Jobs` | `Error` | Nội dung lỗi nếu thất bại |

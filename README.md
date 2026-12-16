@@ -1,98 +1,139 @@
-<<<<<<< HEAD
-# Hệ thống xử lý video bất đồng bộ (C# / .NET 8)
+# Asynchronous Video Processing System (.NET 10)
 
-Bài tập môn Phát triển ứng dụng phân tán – kiến trúc: Client → Media API → RabbitMQ → Media Worker → File Storage; API và Worker cùng đọc/ghi trạng thái vào SQLite.
+Dự án bài tập môn **Phát triển ứng dụng phân tán**. Client upload video qua ASP.NET Core API; API ghi metadata/job, publish message vào RabbitMQ; Worker dùng FFmpeg/ffprobe xử lý nền và cập nhật trạng thái/kết quả trong SQLite.
 
-## Thành phần
+## Kiến trúc
 
-- `Media.Api`: nhận upload, tạo job, truy vấn video/job; Swagger tại `/swagger`.
-- `Media.Worker`: lấy job từ queue durable `video-jobs`, cập nhật trạng thái và kết quả.
-- `Media.Contracts`: message contract dùng chung.
-- RabbitMQ 3 Management và SQLite; file upload lưu trong volume dùng chung.
+```text
+Client -> Media API -> RabbitMQ -> Media Worker -> FFmpeg/ffprobe
+             |                           |
+             +------ SQLite + Shared File Volume ------+
+```
 
-**Giới hạn hiện tại:** ba loại tác vụ `metadata`, `thumbnail`, `transcode-simulation` đang trả metadata/mô phỏng. Chưa tích hợp FFmpeg để tạo thumbnail/chuyển mã video thật. Đây là hạng mục mở rộng tuần 7.
+Các thành phần API và Worker là hai service/container độc lập. RabbitMQ dùng durable queue `video-jobs`; message được publish persistent và chờ publisher confirm. Message lỗi định dạng/consumer lỗi ngoài luồng nghiệp vụ chuyển vào `video-jobs-dead`. Worker nhận message theo kiểu at-least-once. Kết quả được đặt tên theo job ID để việc chạy lại thường ghi đè cùng output, nhưng chưa có distributed claim/lease bảo vệ khỏi hai bản sao xử lý đồng thời.
 
-## Tài liệu hoàn thành tuần 1–4
+## Yêu cầu
 
-- [Tuần 1: yêu cầu, use case và phạm vi](docs/01-requirements.md)
-- [Tuần 2: kiến trúc và phân rã dịch vụ](docs/02-architecture.md)
-- [Tuần 3: mô hình dữ liệu và trạng thái](docs/03-data-model.md)
-- [Tuần 4: API và kiểm thử smoke](docs/04-api-and-smoke-test.md)
+- .NET SDK **10.0.403** (được pin bằng `global.json`)
+- Docker Engine + Docker Compose v2 để chạy toàn bộ hệ thống
+- Hoặc RabbitMQ và FFmpeg/ffprobe cài cục bộ nếu chạy API/Worker ngoài Docker
 
-## Chạy bằng Docker
+## Chạy toàn hệ thống bằng Docker
 
-Cần Docker Engine và Docker Compose v2:
+Từ thư mục repo:
 
 ```bash
 docker compose up --build
 ```
 
-- API: http://localhost:8080/swagger
-- Health: http://localhost:8080/health
-- RabbitMQ Management: http://localhost:15672 (guest / guest)
+- API/Swagger: <http://localhost:8080/swagger>
+- Health check: <http://localhost:8080/health>
+- RabbitMQ Management: <http://localhost:15672>
 
-Upload video (multipart field tên `file`):
+Các port Compose chỉ bind vào `127.0.0.1`. API hiện chưa có đăng nhập/phân quyền; cấu hình này chỉ dành cho demo local, không mở port ra mạng Internet.
+
+Thông tin RabbitMQ mặc định cho môi trường demo là `media` / `media-dev-password`. Có thể đổi trước khi chạy:
 
 ```bash
-curl -F 'file=@sample.mp4' http://localhost:8080/videos
+export RABBITMQ_USER=myuser
+export RABBITMQ_PASSWORD='a-strong-local-password'
+docker compose up --build
 ```
 
-Tạo job (thay `<video-id>`):
+Upload video (field multipart phải tên `file`):
 
 ```bash
-curl -X POST http://localhost:8080/videos/<video-id>/jobs \
+curl -F 'file=@./sample.mp4' http://localhost:8080/videos
+```
+
+Tạo job; các task hợp lệ: `metadata`, `thumbnail`, `transcode`:
+
+```bash
+curl -X POST 'http://localhost:8080/videos/VIDEO_ID/jobs' \
   -H 'Content-Type: application/json' \
-  -d '{"taskType":"metadata"}'
+  -d '{"taskType":"thumbnail"}'
 ```
 
-Tra job/video:
+Tra trạng thái/kết quả, danh sách và chi tiết video:
 
 ```bash
-curl http://localhost:8080/jobs/<job-id>
+curl http://localhost:8080/jobs/JOB_ID
 curl http://localhost:8080/videos
-curl http://localhost:8080/videos/<video-id>
+curl http://localhost:8080/videos/VIDEO_ID
 ```
 
-Job có trạng thái `Queued`, `Processing`, `Completed`, `Failed`. Queue dùng durable message và worker ack sau khi xử lý. API lưu job trước khi publish; nếu RabbitMQ lỗi, job được đánh dấu Failed và API trả 503.
+Task `metadata` gọi ffprobe và trả JSON stream/format. `thumbnail` tạo ảnh JPG tại shared storage; `transcode` tạo H.264/AAC MP4. Kết quả JSON có đường dẫn nội bộ volume (`outputPath`); file có thể tải qua `GET /jobs/{id}/output` sau khi job `Completed`.
 
-## Phát triển không dùng Docker
+## Chạy build và tests với SDK 10.0.403
 
-Cài .NET 8 SDK và RabbitMQ, cấu hình `RabbitMq:Host` cùng `ConnectionStrings:MediaDb`, rồi chạy hai process:
+```bash
+dotnet --version
+dotnet restore VideoProcessing.sln
+dotnet build VideoProcessing.sln --configuration Release
+dotnet test VideoProcessing.sln --configuration Release
+```
+
+## Chạy API/Worker ngoài Docker
+
+Cài .NET SDK 10.0.403, RabbitMQ và FFmpeg/ffprobe; đảm bảo API và Worker dùng cùng file SQLite và cùng đường dẫn storage. Thiết lập biến môi trường:
+
+```bash
+export ConnectionStrings__MediaDb='Data Source=/absolute/path/media.db'
+export RabbitMq__Host=localhost
+export RabbitMq__User=media
+export RabbitMq__Password='your-password'
+export VideoProcessing__FfmpegPath=ffmpeg
+export VideoProcessing__FfprobePath=ffprobe
+```
+
+Chạy hai terminal riêng:
 
 ```bash
 dotnet run --project src/Media.Api
 dotnet run --project src/Media.Worker
 ```
 
-Khi chạy local, bảo đảm Worker có quyền truy cập file tại đường dẫn được API ghi. Mặc định database SQLite nằm trong thư mục chạy từng tiến trình; vì vậy cần cấu hình cùng một đường dẫn tuyệt đối cho cả hai ứng dụng.
+Khi chạy local, file path API gửi trong message phải truy cập được từ Worker. Nếu API và Worker chạy trên hai máy khác nhau, cần thay shared local path bằng object storage và message chứa object key.
 
-## Kế hoạch 9 tuần và commit đề xuất
-
-Các mốc này được hoàn thiện bù khi dự án đang ở tuần 4. Commit được tạo ở thời điểm thực hiện, không lùi ngày để giả lập tiến độ trong quá khứ. Các commit message gợi ý cho các tuần tiếp theo:
-
-| Tuần | Mục tiêu / kết quả | Commit message đề xuất |
-|---|---|---|
-| 1 | Khảo sát yêu cầu, use case, kiến trúc và sơ đồ luồng | `docs: define requirements and system architecture` |
-| 2 | Tạo solution, cấu trúc API/Worker/Contracts, cấu hình cơ bản | `chore: scaffold .NET solution and service projects` |
-| 3 | Thiết kế model Video/Job và lưu trữ SQLite | `feat: add video and job persistence models` |
-| 4 | Upload API và tạo job, validate file/tác vụ | `feat: implement video upload and job API` |
-| 5 | RabbitMQ publisher, queue durable, worker consumer | `feat: dispatch and consume video jobs via RabbitMQ` |
-| 6 | Cập nhật trạng thái, kết quả, lỗi và truy vấn | `feat: persist job lifecycle and expose status endpoints` |
-| 7 | Tác vụ video thực qua FFmpeg (thumbnail/metadata/transcode) | `feat: add FFmpeg-based video processing` |
-| 8 | Kiểm thử unit/integration, retry/idempotency, sửa lỗi | `test: cover API worker and queue processing` |
-| 9 | Docker hoá, tài liệu, demo và hoàn thiện báo cáo | `docs: finalize deployment guide and project report` |
-
-Phần tuần 1–4 có tài liệu yêu cầu, sơ đồ kiến trúc, mô hình dữ liệu, API baseline và smoke-test plan. Tuần 5–6 đã có implementation RabbitMQ/Worker và truy vấn trạng thái trong source; cần hoàn thiện các bước kiểm thử thực nghiệm, retry/DLQ và xử lý video thực ở các tuần tiếp theo.
-
-## API tối thiểu
+## API
 
 | Method | Endpoint | Tác dụng |
 |---|---|---|
-| POST | `/videos` | Upload video, multipart `file` |
-| POST | `/videos/{id}/jobs` | Tạo job JSON `{"taskType":"metadata"}` |
-| GET | `/videos` | Liệt kê video |
-| GET | `/videos/{id}` | Chi tiết video và các job |
-| GET | `/jobs/{id}` | Trạng thái/kết quả job |
-=======
-# He-Thong-Xu-Ly-Video-Bat-Dong-Bo
->>>>>>> origin/main
+| `POST` | `/videos` | Upload video (multipart `file`, tối đa 500 MB) |
+| `POST` | `/videos/{id}/jobs` | Tạo job, JSON `{"taskType":"metadata"}` |
+| `GET` | `/videos` | Danh sách video |
+| `GET` | `/videos/{id}` | Chi tiết video cùng job |
+| `GET` | `/jobs/{id}` | Trạng thái/kết quả/lỗi job |
+| `GET` | `/jobs/{id}/output` | Tải thumbnail/video đầu ra sau khi job hoàn thành |
+| `GET` | `/health` | Liveness API |
+
+Job lifecycle: `Queued -> Processing -> Completed` hoặc `Failed`. API hỗ trợ file đuôi `.mp4`, `.mov`, `.mkv`, `.webm`, `.avi`; FFmpeg sẽ kiểm tra nội dung thực khi xử lý.
+
+## Bố cục source
+
+- `src/Media.Api`: REST API, SQLite persistence và RabbitMQ publisher.
+- `src/Media.Worker`: RabbitMQ consumer, trạng thái job và FFmpeg processor.
+- `src/Media.Contracts`: message contract giữa các service.
+- `tests/Media.Tests`: API integration tests với SQLite thật/fake publisher và FFmpeg/ffprobe integration test thật.
+- `docs/`: yêu cầu, kiến trúc, data model và API walkthrough tuần 1–4.
+- [Hướng dẫn từng bước cài đặt, chạy và demo](docs/05-demo-steps.md).
+
+## Giới hạn/việc cần cân nhắc khi đưa production
+
+Đây là project học tập có thể chạy end-to-end bằng Compose, không phải hệ thống production-ready. API không có đăng nhập/phân quyền; chỉ bind localhost cho demo. Worker chạy dưới user không đặc quyền, có memory/CPU/time limits trong Compose, nhưng chưa có antivirus/content scanning hoặc sandbox isolation chuyên dụng. Chưa có object storage, HTTPS ingress, transactional outbox, retry policy có giới hạn, distributed job lease, metrics/tracing, cleanup/retention hoặc quota theo người dùng. SQLite chỉ phù hợp demo/triển khai một host; production nên dùng PostgreSQL và object storage. Đổi schema sau phiên bản demo nên dùng EF Core migrations thay cho `EnsureCreated`.
+
+## Mốc dự án 9 tuần
+
+| Tuần | Kết quả |
+|---|---|
+| 1 | Phân tích yêu cầu, use case và phạm vi |
+| 2 | Kiến trúc dịch vụ và luồng message |
+| 3 | Mô hình Video/Job và persistence |
+| 4 | API upload, tạo job, tra cứu |
+| 5 | RabbitMQ publisher/consumer |
+| 6 | Lifecycle, kết quả, lỗi, truy vấn |
+| 7 | FFmpeg/ffprobe metadata, thumbnail, transcode |
+| 8 | Integration tests và kiểm thử lỗi |
+| 9 | Docker, tài liệu, hướng dẫn demo/báo cáo |
+
+Các mốc được thực hiện và commit tại thời điểm làm việc thực tế; không giả lập ngày commit trong quá khứ.

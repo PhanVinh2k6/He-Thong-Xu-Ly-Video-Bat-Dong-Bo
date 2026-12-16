@@ -25,7 +25,10 @@ public sealed class RabbitMqPublisher(IConfiguration configuration, ILogger<Rabb
             var body = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(message));
             var properties = _channel!.CreateBasicProperties();
             properties.Persistent = true;
-            _channel.BasicPublish(exchange: "", routingKey: "video-jobs", basicProperties: properties, body: body);
+            properties.ContentType = "application/json";
+            properties.MessageId = message.JobId.ToString();
+            _channel.BasicPublish(exchange: "", routingKey: "video-jobs", mandatory: true, basicProperties: properties, body: body);
+            _channel.WaitForConfirmsOrDie(TimeSpan.FromSeconds(5));
         }
         return Task.CompletedTask;
     }
@@ -33,19 +36,28 @@ public sealed class RabbitMqPublisher(IConfiguration configuration, ILogger<Rabb
     private void EnsureConnected()
     {
         if (_connection?.IsOpen == true && _channel?.IsOpen == true) return;
-        _channel?.Dispose(); _connection?.Dispose();
+        _channel?.Dispose();
+        _connection?.Dispose();
         var factory = new ConnectionFactory
         {
             HostName = configuration["RabbitMq:Host"] ?? "localhost",
             UserName = configuration["RabbitMq:User"] ?? "guest",
             Password = configuration["RabbitMq:Password"] ?? "guest",
-            DispatchConsumersAsync = true
+            AutomaticRecoveryEnabled = true,
+            NetworkRecoveryInterval = TimeSpan.FromSeconds(5)
         };
         _connection = factory.CreateConnection();
         _channel = _connection.CreateModel();
-        _channel.QueueDeclare("video-jobs", durable: true, exclusive: false, autoDelete: false);
-        logger.LogInformation("Connected to RabbitMQ and declared video-jobs queue");
+        var deadLetter = new Dictionary<string, object> { ["x-dead-letter-exchange"] = "", ["x-dead-letter-routing-key"] = "video-jobs-dead" };
+        _channel.QueueDeclare("video-jobs-dead", durable: true, exclusive: false, autoDelete: false);
+        _channel.QueueDeclare("video-jobs", durable: true, exclusive: false, autoDelete: false, arguments: deadLetter);
+        _channel.ConfirmSelect();
+        logger.LogInformation("Connected to RabbitMQ; durable video-jobs and dead-letter queues are ready");
     }
 
-    public void Dispose() { _channel?.Dispose(); _connection?.Dispose(); }
+    public void Dispose()
+    {
+        _channel?.Dispose();
+        _connection?.Dispose();
+    }
 }
